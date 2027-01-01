@@ -8,7 +8,15 @@ from torch import nn
 
 import comfy.ops
 
-CONTEXT = 50  # latent frames of context on each side of a decoded window, as upstream
+
+def reach(c):
+    """Latent frames on each side that can change a sample: the context a window needs to decode as if it were the whole song."""
+    activation = 6  # up and down filter, 3 samples each
+    samples = 3 + activation
+    for rate, kernel in zip(reversed(c["rates"]), reversed(c["kernels"])):
+        samples += sum(2 * activation + max(c["res_kernels"]) // 2 * (dilation + 1) for dilation in c["dilations"])
+        samples = math.ceil((samples + kernel - 1 - (kernel - rate) // 2) / rate)
+    return samples + 3
 
 
 def polyphase(filter12):
@@ -65,7 +73,7 @@ class Decoder(nn.Module):
         super().__init__()
         c, ops, factory = config, operations, {"device": device, "dtype": dtype}
         width = c["channels"]
-        self.hop = math.prod(c["rates"])
+        self.hop, self.context = math.prod(c["rates"]), reach(c)
         self.conv_in = ops.Conv1d(c["latent"], width, 7, padding=3, **factory)
         self.ups, self.blocks = nn.ModuleList(), nn.ModuleList()
         for i, (rate, kernel) in enumerate(zip(c["rates"], c["kernels"])):
@@ -88,13 +96,13 @@ class Decoder(nn.Module):
         return self.conv_out(self.act_out(x, up, down)).clamp_(-1, 1)
 
     def decode(self, latent, core=650, progress=None):
-        """One song [T, 64] to FP32 stereo [2, samples] in RAM. Windows overlap by CONTEXT frames, which are cut away again."""
+        """One song [T, 64] to FP32 stereo [2, samples] in RAM. Windows overlap by `context` frames, which are cut away again."""
         z = latent.T[None]
         frames, out = z.shape[-1], torch.empty(2, z.shape[-1] * self.hop)
         for start in range(0, frames, core):
             stop = min(start + core, frames)
-            left = max(0, start - CONTEXT)
-            audio = self(z[..., left:stop + CONTEXT])[0, :, (start - left) * self.hop:(stop - left) * self.hop]
+            left = max(0, start - self.context)
+            audio = self(z[..., left:stop + self.context])[0, :, (start - left) * self.hop:(stop - left) * self.hop]
             out[:, start * self.hop:stop * self.hop] = audio.float().cpu()
             if progress is not None:
                 progress(stop - start)

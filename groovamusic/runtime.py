@@ -328,6 +328,6 @@ class GroovaModel:
 
     def decode(self, latent, progress=None):
         """[T, 64] latent to FP32 stereo [2, samples] at 48 kHz. Smaller windows when memory is short, same result."""
-        self.load([self.decoder_patcher], 1200 << 20)
-        core = 650 if self.device.type == "cpu" or mm.get_free_memory(self.device) > 3 << 30 else 150
+        self.load([self.decoder_patcher], 1536 << 20)
+        core = 650 if self.device.type == "cpu" or mm.get_free_memory(self.device) > 1200 << 20 else 150  # 650 frames take 1.1 GB, 150 take 0.3
         return self.decoder_patcher.model.decode(latent.to(self.device, torch.float32), core, progress)

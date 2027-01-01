@@ -55,6 +55,7 @@ The original time grid takes its largest steps near the data, where the same ste
 - Time embeddings and noised history are computed for all steps at once. The last flow block computes only the four tokens that are read.
 - The 467 MB text embedding stays on disk. The score head loads only while composing.
 - The decoder runs in FP32, because 127 anti-aliasing filters in series turn rounding into a level error. Against the published FP32 weights it is 67 dB down, where the 16-bit weights of the original pipeline give 28 dB.
+- Songs decode in windows of 26 s, or 6 s when less than 1.2 GB of VRAM is free. Windows overlap by the 31 latent frames the decoder's filters can reach, so the joins are seamless.
 
 A seed gives the same noise alone, in a batch and on any GPU.
 
