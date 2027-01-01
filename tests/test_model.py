@@ -129,7 +129,8 @@ def test_calibration_covers_every_int8_layer_and_changes_nothing(upstream, load,
     from groovamusic.runtime import GroovaModel
     model = load()
     plain = model.generate(STYLE, LYRICS, "", [1000, 1001], 11, steps=4)
-    moments, counts = calibrate.collect(model, [{"style": STYLE, "lyrics": LYRICS, "score": True}], seconds=11 / 6.25, batch=2)
+    with torch.inference_mode(False):  # as the script runs it
+        moments, counts = calibrate.collect(model, [{"style": STYLE, "lyrics": LYRICS, "score": True}], seconds=11 / 6.25, batch=2)
     after = model.generate(STYLE, LYRICS, "", [1000, 1001], 11, steps=4)
     assert all(torch.equal(a, b) for a, b in zip(plain, after))
     _, layers, _ = Q.convert(Q.unify(upstream)[0], "int8")

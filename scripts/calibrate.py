@@ -21,6 +21,9 @@ sys.path[:0] = [os.environ.get("COMFYUI_PATH", str(ROOT.parents[1])), str(ROOT),
 from quantize import GROUP, QUANTIZE, rotate  # noqa: E402
 
 
+FLOW_STRIDE = 16  # the flow head sees hundreds of times more rows than the language models. 16 shares no factor with its 23 tokens
+
+
 class Moments:
     """Running second moments, accumulated in chunks of rows so that wide layers are not rewritten for every token."""
 
@@ -29,12 +32,16 @@ class Moments:
         self.architecture, self.original, self.chunk = architecture, architecture.fused, chunk
         self.names = {m: prefix + n for prefix, net in (("", model.patcher.model), ("head.", model.head_patcher.model))
                       for n, m in net.named_modules() if QUANTIZE.fullmatch(f"{prefix}{n}.weight")}
-        self.sums, self.counts, self.rows = {}, {}, {}
+        self.sums, self.counts, self.rows, self.calls = {}, {}, {}, {}
         self.hook = model.head_patcher.model.proj.register_forward_pre_hook(lambda m, a: self.add(self.names[m], a[0]))
 
     def add(self, name, x):
         rows = self.rows.setdefault(name, [])
-        rows.append(x.detach().flatten(0, -2).clone())
+        x = x.detach().flatten(0, -2)
+        if name.startswith("flow."):
+            self.calls[name] = self.calls.get(name, -1) + 1
+            x = x[self.calls[name] % FLOW_STRIDE::FLOW_STRIDE]
+        rows.append(x.clone())
         if sum(map(len, rows)) >= self.chunk:
             self.flush(name)
 
@@ -64,6 +71,7 @@ class Moments:
         self.architecture.fused = self.original
         self.hook.remove()
 
+    @torch.inference_mode()
     def result(self):
         for name in list(self.rows):
             self.flush(name)
