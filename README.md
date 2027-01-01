@@ -17,9 +17,13 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/NidAll/ComfyUI-GroovaMusic-INT8
 ```
 
-Put the converted checkpoint in `models/diffusion_models/` and open `workflows/text_to_song.json`, or `workflows/score_then_song.json` to plan the melody first. No Python packages to install. Built against ComfyUI 0.50.0 and comfy-kitchen 0.2.45.
+Download the INT8 file (3.5 GB) from [NidAll/GroovaMusic-INT8-ConvRot-ComfyUI](https://huggingface.co/NidAll/GroovaMusic-INT8-ConvRot-ComfyUI), from the `ComfyUI` folder:
 
-The INT8 file is not published yet. Until then, [convert it yourself](#convert-it-yourself).
+```sh
+hf download NidAll/GroovaMusic-INT8-ConvRot-ComfyUI groovamusic_int8_convrot.safetensors --local-dir models/diffusion_models
+```
+
+Open `workflows/text_to_song.json`, or `workflows/score_then_song.json` to plan the melody first. No Python packages to install. Built against ComfyUI 0.50.0 and comfy-kitchen 0.2.45.
 
 ## Nodes
 
@@ -32,16 +36,16 @@ Lyrics take one sung phrase per line, with section tags such as `[verse]` and `[
 
 ## Sampler
 
-The flow head runs once per step for every 160 ms of audio, so steps are most of the cost. Distance from the exact solution of the same equation, on real weights:
+The flow head runs once per step for every 160 ms of audio, so steps are most of the cost. Distance from a 64-step solution, FP32 weights, 720 frames from three prompts:
 
-| Sampler | Model evaluations | Error |
-| --- | ---: | ---: |
-| `euler`, 40 steps (reference) | 39 | 5.0% to 6.5% |
-| `multistep`, 8 steps | 8 | 2.5% to 4.0% |
-| **`multistep`, 12 steps (default)** | **12** | **1.5% to 2.2%** |
-| `multistep`, 20 steps | 20 | 0.6% to 1.0% |
+| Sampler | Model evaluations | Mean error | 95th percentile |
+| --- | ---: | ---: | ---: |
+| `euler`, 40 steps (reference) | 39 | 6.7% | 8.2% |
+| `multistep`, 8 steps | 8 | 3.9% | 5.1% |
+| **`multistep`, 12 steps (default)** | **12** | **2.0%** | **2.6%** |
+| `multistep`, 20 steps | 20 | 0.8% | 1.0% |
 
-The original time grid takes its largest steps near the data, where the same step is about 50 times less accurate. `multistep` shrinks them there and reuses the previous evaluation for second-order accuracy. Measured in FP32 on two patches of one song. Lower error means closer to what the model defines, which is not the same as a listening test. `euler` with 40 steps reproduces the reference.
+The original time grid takes its largest steps near the data, where the same step is about 50 times less accurate. `multistep` shrinks them there and reuses the previous evaluation for second-order accuracy. Lower error means closer to what the model defines. No listening test has been done. `euler` with 40 steps reproduces the reference.
 
 ## What makes it light
 
@@ -65,7 +69,33 @@ python scripts/quantize.py --model GroovaMusic --format int8 --output groovamusi
 
 ## Speed
 
-Not measured yet. To measure your GPU, open ComfyUI and run this. It unloads whatever model is loaded first:
+RTX A6000 48 GB, PyTorch 2.16.0+cu132. Inside ComfyUI, from Run to finished audio with the model loaded, median of three runs:
+
+| Songs | Sampler | INT8 | BF16 |
+| ---: | --- | ---: | ---: |
+| 1 | `multistep`, 12 steps | **4.4x real time** | 3.4x |
+| 1 | `euler`, 40 steps | 1.7x | 1.3x |
+| 4 | `multistep`, 12 steps | 9.7x | |
+
+Peak memory on the whole card, ComfyUI included: 4.2 GiB for INT8, 6.5 GiB for BF16.
+
+Generation alone, without decoding, 220 frames:
+
+| | Songs | Time per frame | Speed | Peak memory |
+| --- | ---: | ---: | ---: | ---: |
+| Original pipeline, BF16, 40 steps | 1 | 148 ms | 1.1x | 6.5 GB |
+| INT8, `euler`, 40 steps | 1 | 94 ms | 1.7x | 2.6 GB |
+| INT8, 12 steps | 1 | 33 ms | 4.9x | 2.6 GB |
+| INT8, 12 steps | 4 | 44 ms | 14.6x | 2.7 GB |
+| INT8, 12 steps | 16 | 96 ms | 26.8x | 2.9 GB |
+| BF16, `euler`, 40 steps | 1 | 121 ms | 1.3x | 5.1 GB |
+| BF16, 12 steps | 1 | 43 ms | 3.8x | 5.1 GB |
+| BF16, 12 steps | 4 | 58 ms | 11.0x | 5.1 GB |
+| BF16, 12 steps | 16 | 149 ms | 17.2x | 5.3 GB |
+
+One song with INT8 takes 4.5 times less time than the original pipeline. The original ran 250 frames with its native backend and without the optional flash-attn package, which may make it faster. Its peak includes its decoder.
+
+To measure your GPU, open ComfyUI and run this. It unloads whatever model is loaded first:
 
 ```sh
 python scripts/benchmark.py --seconds 60 --json result.json
