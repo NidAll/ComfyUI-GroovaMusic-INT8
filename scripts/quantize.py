@@ -142,9 +142,10 @@ def output_error(delta, moment):
 def fit(rotated, scale, moment, block=256, damping=0.01):
     """GPTQ: round one input column at a time and push its error into the columns that are still open."""
     k = rotated.shape[1]
-    moment = moment + torch.eye(k, device=moment.device, dtype=moment.dtype) * (damping * moment.diagonal().mean())
+    moment = moment.double()  # a few directions carry most of the energy, too much spread for FP32 factors
+    moment.diagonal().add_(damping * moment.diagonal().mean())
     order = moment.diagonal().argsort(descending=True)
-    factor = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(moment[order][:, order])), upper=True)
+    factor = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(moment[order][:, order])), upper=True).float()
     w, q = rotated[:, order].clone(), torch.empty_like(rotated)
     for start in range(0, k, block):
         stop = min(start + block, k)
