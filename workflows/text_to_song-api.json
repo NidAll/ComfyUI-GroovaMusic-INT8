@@ -1,0 +1,49 @@
+{
+  "1": {
+    "class_type": "GroovaMusicLoader",
+    "inputs": {
+      "model_name": "groovamusic_int8_convrot.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "GroovaMusicGenerate",
+    "inputs": {
+      "style": "A warm indie pop song with soft electric guitar, steady drums and an intimate female voice.",
+      "lyrics": "[intro]\n\n[verse]\nStreetlights hum along the avenue\nEvery window holds a song for you\n\n[chorus]\nStay a little longer, let the night run slow\nWe have got a hundred miles to go\n\n[outro]",
+      "seed": 0,
+      "max_seconds": 240.0,
+      "batch_size": 1,
+      "sampler": "multistep",
+      "steps": 12,
+      "cfg": 1.5,
+      "model": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "GroovaMusicDecode",
+    "inputs": {
+      "normalize": true,
+      "model": [
+        "1",
+        0
+      ],
+      "latent": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "filename_prefix": "audio/groovamusic",
+      "audio": [
+        "3",
+        0
+      ]
+    }
+  }
+}

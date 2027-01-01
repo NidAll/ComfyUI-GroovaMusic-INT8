@@ -1,0 +1,15 @@
+[project]
+name = "comfyui-groovamusic-int8"
+description = "GroovaMusic for ComfyUI: full songs from a style and lyrics, with INT8 ConvRot weights and whole-frame CUDA graphs"
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/NidAll/ComfyUI-GroovaMusic-INT8"
+
+[tool.comfy]
+PublisherId = "nidall"
+DisplayName = "GroovaMusic Native"
+Icon = ""

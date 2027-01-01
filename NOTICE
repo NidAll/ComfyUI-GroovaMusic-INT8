@@ -1,0 +1,18 @@
+Native ComfyUI integration of GroovaMusic. Package code is GPL-3.0.
+
+The architecture, sampling equations and prompt layout follow GroovaMusic by Ant Group
+(github.com/inclusionAI/GroovaMusic@93e17df9332a83ea4ce8ccafe55381a8af42f783, inclusionAI/GroovaMusic on Hugging Face).
+The code here is a separate implementation written against the published equations and tensor names.
+
+GroovaMusic weights, converted or not:
+Copyright (c) 2026 Ant Group. All rights reserved. GroovaMusic Academic Research License, see
+licenses/GroovaMusic-Academic-Research.txt. Non-commercial academic research only: no commercial use, no production
+use, no hosted generation service, no training of other models on the weights or their outputs.
+Files written by scripts/quantize.py are modified Materials: tensors renamed and merged, constants and weight norm
+folded, precision changed.
+
+That license file also carries the notices of the third-party work GroovaMusic builds on: BigVGAN and HiFi-GAN (MIT,
+Copyright (c) 2024 NVIDIA CORPORATION for BigVGAN), Snake (MIT), alias-free-torch (Apache-2.0), julius (MIT),
+VoxCPM (Apache-2.0), Qwen2 and Transformers (Apache-2.0).
+
+No endorsement by Ant Group, NVIDIA or Comfy-Org is implied.
